@@ -1,75 +1,137 @@
-function isEmpty(value) {
-  return value === null || value.trim() === "";
+let students = [];
+let nextId = 1;
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadStudents();
+    document.getElementById('studentForm').addEventListener('submit', addStudent);
+    updateDisplay();
+});
+
+function addStudent(e) {
+    e.preventDefault();
+    
+    const name = document.getElementById('studentName').value.trim();
+    const grade = parseFloat(document.getElementById('studentGrade').value);
+    
+    if (!validateInput(name, grade)) {
+        return;
+    }
+    
+    const student = {
+        id: nextId++,
+        name: name,
+        grade: grade
+    };
+    
+    students.push(student);
+    
+    document.getElementById('studentName').value = '';
+    document.getElementById('studentGrade').value = '';
+    
+    updateDisplay();
+    saveStudents();
 }
 
-// 1. Full Name
-let fullName;
-do {
-  fullName = prompt("Enter your Full Name:");
-  if (isEmpty(fullName)) {
-    alert("Full Name cannot be empty.");
-  }
-} while (isEmpty(fullName));
+function deleteStudent(id) {
+    students = students.filter(student => student.id !== id);
+    updateDisplay();
+    saveStudents();
+}
 
-// 2. Email Address
-let email;
-let emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-do {
-  email = prompt("Enter your Email Address:");
-  if (isEmpty(email)) {
-    alert("Email Address cannot be empty.");
-  } else if (!emailRegex.test(email)) {
-    alert("Please enter a valid email address.");
-    email = "";
-  }
-} while (isEmpty(email));
-
-// Password + Confirm Password 
-let password, confirmPassword;
-
-do {
-  // Enter password
-  do {
-    password = prompt("Enter your Password (minimum 6 characters):");
-    if (isEmpty(password)) {
-      alert("Password cannot be empty.");
-    } else if (password.length < 6) {
-      alert("Password must be at least 6 characters long.");
-      password = "";
+function validateInput(name, grade) {
+    if (!name) {
+        showError('Please enter a student name');
+        return false;
     }
-  } while (isEmpty(password));
+    
+    if (students.some(s => s.name.toLowerCase() === name.toLowerCase())) {
+        showError('Student name already exists');
+        return false;
+    }
+    
+    if (isNaN(grade) || grade < 0 || grade > 100) {
+        showError('Grade must be between 0 and 100');
+        return false;
+    }
+    
+    return true;
+}
 
-  // Confirm password
-  confirmPassword = prompt("Confirm your Password:");
+function calculateAverage() {
+    if (students.length === 0) return 0;
+    const total = students.reduce((sum, student) => sum + student.grade, 0);
+    return total / students.length;
+}
 
-  if (password !== confirmPassword) {
-    alert("Passwords do not match. Please re-enter your password.");
-    password = "";          // force re-entry of password
-    confirmPassword = "";   // reset confirmation
-  }
+function updateDisplay() {
+    updateStudentsList();
+    updateStats();
+}
 
-} while (password === "");
+function updateStudentsList() {
+    const tbody = document.getElementById('studentsBody');
+    
+    if (students.length === 0) {
+        tbody.innerHTML = `
+            <tr id="emptyRow">
+                <td colspan="3">No students added yet</td>
+            </tr>
+        `;
+        return;
+    }
+    
+    const average = calculateAverage();
+    
+    tbody.innerHTML = students.map(student => {
+        const isAboveAverage = student.grade > average;
+        return `
+            <tr class="${isAboveAverage ? 'above-average' : ''}">
+                <td>${student.name}</td>
+                <td>${student.grade}%</td>
+                <td>
+                    <button onclick="deleteStudent(${student.id})" class="delete-btn">
+                        Delete
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
 
-// Age
-let age;
-do {
-  age = prompt("Enter your Age:");
-  age = Number(age);
+function updateStats() {
+    document.getElementById('totalStudents').textContent = students.length;
+    
+    if (students.length === 0) {
+        document.getElementById('averageGrade').textContent = '--';
+    } else {
+        const average = calculateAverage();
+        document.getElementById('averageGrade').textContent = average.toFixed(1) + '%';
+    }
+}
 
-  if (isNaN(age)) {
-    alert("Age must be a number.");
-    age = "";
-  } else if (age < 18) {
-    alert("You must be at least 18 years old.");
-    age = "";
-  }
-} while (age === "");
+function showError(message) {
+    const errorDiv = document.getElementById('errorMessage');
+    errorDiv.textContent = message;
+    errorDiv.classList.remove('hidden');
+    
+    setTimeout(() => {
+        errorDiv.classList.add('hidden');
+    }, 3000);
+}
 
-// Success!
-alert(
-  "Registration Successful!\n\n" +
-  "Name: " + fullName + "\n" +
-  "Email: " + email + "\n" +
-  "Age: " + age
-);
+function saveStudents() {
+    localStorage.setItem('students', JSON.stringify(students));
+    localStorage.setItem('nextId', nextId.toString());
+}
+
+function loadStudents() {
+    const saved = localStorage.getItem('students');
+    if (saved) {
+        students = JSON.parse(saved);
+    }
+    
+    const savedId = localStorage.getItem('nextId');
+    if (savedId) {
+        nextId = parseInt(savedId);
+    }
+}
